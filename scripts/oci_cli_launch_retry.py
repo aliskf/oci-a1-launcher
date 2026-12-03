@@ -13,6 +13,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.parse
 import urllib.request
 
 COMPARTMENT_ID = os.environ.get("OCI_COMPARTMENT_ID") or os.environ.get("OCI_CLI_TENANCY", "")
@@ -28,6 +30,8 @@ SSH_PUBLIC_KEY = os.environ.get("OCI_SSH_PUBLIC_KEY", "").strip()
 OCI_AUTH = os.environ.get("OCI_CLI_AUTH", "api_key")
 OCI_PROFILE = os.environ.get("OCI_CLI_PROFILE", "DEFAULT")
 WEBHOOK_URL = os.environ.get("NOTIFY_WEBHOOK_URL", "").strip()
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
 
 def oci(args: list[str], timeout: int = 180) -> tuple[int, str]:
@@ -136,7 +140,30 @@ def summary(message: str) -> None:
             handle.write(message + "\n")
 
 
+def telegram_notify(message: str) -> None:
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        return
+    body = urllib.parse.urlencode({
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message,
+        "disable_web_page_preview": "true",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(req, timeout=15).read()
+    except urllib.error.HTTPError as exc:
+        print(f"Telegram notification failed: HTTP {exc.code}")
+    except Exception as exc:
+        print(f"Telegram notification failed: {type(exc).__name__}")
+
+
 def notify(message: str) -> None:
+    telegram_notify(message)
     if not WEBHOOK_URL:
         return
     body = json.dumps({"text": message, "content": message}).encode("utf-8")
@@ -149,7 +176,7 @@ def notify(message: str) -> None:
     try:
         urllib.request.urlopen(req, timeout=15).read()
     except Exception as exc:
-        print(f"Webhook notification failed: {exc}")
+        print(f"Webhook notification failed: {type(exc).__name__}")
 
 
 def require_config() -> None:

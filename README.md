@@ -67,7 +67,17 @@ Set a Discord/Slack-compatible webhook to receive a success message:
 gh secret set NOTIFY_WEBHOOK_URL --repo aliskf/oci-a1-launcher --body "https://..."
 ```
 
-Without a webhook, launch details are written to the workflow run summary.
+### Telegram
+
+The workflow sends a Telegram message only after an instance is created:
+
+```bash
+gh secret set TELEGRAM_BOT_TOKEN --repo aliskf/oci-a1-launcher
+gh secret set TELEGRAM_CHAT_ID --repo aliskf/oci-a1-launcher --body "123456789"
+```
+
+Without a webhook or Telegram secrets, launch details are written to the workflow
+run summary.
 
 ## Test manually
 
