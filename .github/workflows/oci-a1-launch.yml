@@ -1,0 +1,75 @@
+name: OCI A1 launch retry
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-a1-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI
+        run: python -m pip install --disable-pip-version-check --quiet oci-cli
+
+      - name: Configure OCI credentials
+        id: oci_config
+        env:
+          OCI_CLI_USER: ${{ vars.OCI_CLI_USER }}
+          OCI_CLI_FINGERPRINT: ${{ vars.OCI_CLI_FINGERPRINT }}
+          OCI_CLI_TENANCY: ${{ vars.OCI_CLI_TENANCY }}
+          OCI_CLI_REGION: ${{ vars.OCI_CLI_REGION }}
+          OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+        run: |
+          if [ -z "$OCI_CLI_KEY_CONTENT" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "OCI credentials are not configured; skipping this run."
+            exit 0
+          fi
+          mkdir -p "$HOME/.oci"
+          umask 077
+          printf '%s\n' "$OCI_CLI_KEY_CONTENT" > "$HOME/.oci/oci_api_key.pem"
+          cat > "$HOME/.oci/config" <<EOF
+          [DEFAULT]
+          user=$OCI_CLI_USER
+          fingerprint=$OCI_CLI_FINGERPRINT
+          tenancy=$OCI_CLI_TENANCY
+          region=$OCI_CLI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          EOF
+          chmod 600 "$HOME/.oci/config" "$HOME/.oci/oci_api_key.pem"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check capacity and launch if available
+        if: steps.oci_config.outputs.configured == 'true'
+        env:
+          OCI_CLI_AUTH: api_key
+          OCI_CLI_PROFILE: DEFAULT
+          OCI_COMPARTMENT_ID: ${{ vars.OCI_COMPARTMENT_ID }}
+          OCI_SUBNET_ID: ${{ vars.OCI_SUBNET_ID }}
+          OCI_IMAGE_ID: ${{ vars.OCI_IMAGE_ID }}
+          OCI_SHAPE: ${{ vars.OCI_SHAPE }}
+          OCI_OCPUS: ${{ vars.OCI_OCPUS }}
+          OCI_MEMORY_GB: ${{ vars.OCI_MEMORY_GB }}
+          OCI_BOOT_VOLUME_GB: ${{ vars.OCI_BOOT_VOLUME_GB }}
+          OCI_DISPLAY_NAME: ${{ vars.OCI_DISPLAY_NAME }}
+          OCI_HOSTNAME_LABEL: ${{ vars.OCI_HOSTNAME_LABEL }}
+          OCI_SSH_PUBLIC_KEY: ${{ vars.OCI_SSH_PUBLIC_KEY }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: python scripts/oci_cli_launch_retry.py
