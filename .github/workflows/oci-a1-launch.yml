@@ -1,9 +1,8 @@
 name: OCI A1 launch retry
 
 on:
-  schedule:
-    # Off the top of the hour: GitHub's scheduler is least reliable at :00.
-    - cron: "3-59/5 * * * *"
+  # GitHub's own schedule is unreliable for this repo. A Cloudflare Worker
+  # dispatches this workflow every 5 minutes instead.
   workflow_dispatch:
 
 permissions:
