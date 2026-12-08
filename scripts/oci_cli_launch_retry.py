@@ -34,14 +34,17 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
 
-def oci(args: list[str], timeout: int = 180) -> tuple[int, str]:
-    proc = subprocess.run(
-        ["oci", *args, "--auth", OCI_AUTH, "--profile", OCI_PROFILE, "--output", "json"],
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+def oci(args: list[str], timeout: int = 30) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            ["oci", *args, "--auth", OCI_AUTH, "--profile", OCI_PROFILE, "--output", "json"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"OCI CLI timed out after {timeout}s: {' '.join(args[:3])}"
     return proc.returncode, proc.stdout.strip() or proc.stderr.strip()
 
 
@@ -130,7 +133,7 @@ def launch(ad: str) -> tuple[int, dict, str]:
         "--assign-public-ip", "true",
         "--assign-private-dns-record", "true",
         "--metadata", json.dumps({"ssh_authorized_keys": SSH_PUBLIC_KEY}, separators=(",", ":")),
-    ])
+    ], 90)
 
 
 def summary(message: str) -> None:
