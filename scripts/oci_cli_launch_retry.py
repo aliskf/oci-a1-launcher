@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Launch an OCI A1.Flex instance from GitHub Actions.
 
-Checks CreateComputeCapacityReport for each availability domain and only calls
-instance launch when OCI reports AVAILABLE. Exits quietly when nothing is free.
+Direct-launch loop modeled on the original gist: one availability domain per
+run, no capacity-report pre-check, quiet retry on capacity/rate-limit errors.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -133,6 +134,7 @@ def launch(ad: str) -> tuple[int, dict, str]:
         "--assign-public-ip", "true",
         "--assign-private-dns-record", "true",
         "--metadata", json.dumps({"ssh_authorized_keys": SSH_PUBLIC_KEY}, separators=(",", ":")),
+        "--no-retry",
     ], 90)
 
 
@@ -206,14 +208,12 @@ def main() -> int:
     ads = availability_domains()
     if not ads:
         raise RuntimeError("No availability domains found")
-    capacity = {ad: capacity_status(ad) for ad in ads}
-    available = [ad for ad in ads if capacity[ad] == "AVAILABLE"]
-    summary("Capacity: " + ", ".join(f"{ad}={capacity[ad]}" for ad in ads))
-    print("Capacity: " + ", ".join(f"{ad}={capacity[ad]}" for ad in ads))
-    if not available:
-        return 0
 
-    ad = available[0]
+    # Direct-launch loop: one AD per run, no capacity-report pre-check.
+    ad = ads[(int(time.time()) // 60) % len(ads)]
+    summary(f"Direct launch attempt: {ad}")
+    print(f"Direct launch attempt: {ad}")
+
     rc, payload, raw = launch(ad)
     data = payload.get("data") if isinstance(payload.get("data"), dict) else None
     if rc == 0 and data and str(data.get("id", "")).startswith("ocid1.instance."):
