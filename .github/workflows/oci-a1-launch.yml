@@ -56,7 +56,7 @@ jobs:
           chmod 600 "$HOME/.oci/config" "$HOME/.oci/oci_api_key.pem"
           echo "configured=true" >> "$GITHUB_OUTPUT"
 
-      - name: Check capacity and launch if available
+      - name: Direct A1 launch attempt
         if: steps.oci_config.outputs.configured == 'true'
         env:
           OCI_CLI_AUTH: api_key

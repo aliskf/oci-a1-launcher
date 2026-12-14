@@ -1,8 +1,9 @@
 # OCI A1 launcher
 
-A free GitHub Actions workflow that checks Oracle Cloud Infrastructure capacity for
-`VM.Standard.A1.Flex` and launches a **2 OCPU / 12 GB / 200 GB boot volume** instance
-only when `CreateComputeCapacityReport` reports an availability domain as `AVAILABLE`.
+A free GitHub Actions workflow that attempts a direct `VM.Standard.A1.Flex`
+launch on a **2 OCPU / 12 GB / 200 GB boot volume** instance. It uses the
+original gist's direct-launch approach: one availability domain per run, no
+capacity-report pre-check, and quiet retry on capacity or rate-limit errors.
 
 The workflow runs every five minutes and can also be started manually.
 
